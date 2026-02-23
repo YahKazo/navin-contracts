@@ -247,4 +247,24 @@ impl NavinToken {
 
         Ok(())
     }
+
+    /// Transfer the admin role to a new address. Only current admin may call.
+    pub fn transfer_admin(env: Env, admin: Address, new_admin: Address) -> Result<(), TokenError> {
+        if !storage::is_initialized(&env) {
+            return Err(TokenError::NotInitialized);
+        }
+
+        admin.require_auth();
+
+        if storage::get_admin(&env) != admin {
+            return Err(TokenError::Unauthorized);
+        }
+
+        let old = storage::get_admin(&env);
+        storage::set_admin(&env, &new_admin);
+
+        env.events().publish((symbol_short!("admin_tr"),), (old, new_admin.clone()));
+
+        Ok(())
+    }
 }

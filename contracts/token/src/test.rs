@@ -113,3 +113,47 @@ fn test_approve_and_transfer_from() {
     assert_eq!(client.balance(&recipient), 200);
     assert_eq!(client.allowance(&admin, &spender), 100);
 }
+
+#[test]
+fn test_admin_transfer_success() {
+    let (env, client, admin) = setup_env();
+    initialize_token(&client, &env, &admin, 1_000_000);
+
+    let new_admin = Address::generate(&env);
+    client.transfer_admin(&admin, &new_admin);
+
+    // Admin should be updated
+    assert_eq!(client.get_admin(), new_admin);
+
+    // New admin can mint
+    let recipient = Address::generate(&env);
+    client.mint(&new_admin, &recipient, &100);
+    assert_eq!(client.balance(&recipient), 100);
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #3)")]
+fn test_admin_transfer_unauthorized() {
+    let (env, client, admin) = setup_env();
+    initialize_token(&client, &env, &admin, 1_000_000);
+
+    let outsider = Address::generate(&env);
+    let new_admin = Address::generate(&env);
+
+    // outsider attempting to transfer admin should fail
+    client.transfer_admin(&outsider, &new_admin);
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #3)")]
+fn test_old_admin_loses_privileges_after_transfer() {
+    let (env, client, admin) = setup_env();
+    initialize_token(&client, &env, &admin, 1_000_000);
+
+    let new_admin = Address::generate(&env);
+    client.transfer_admin(&admin, &new_admin);
+
+    // old admin should no longer be able to mint
+    let recipient = Address::generate(&env);
+    client.mint(&admin, &recipient, &50);
+}
